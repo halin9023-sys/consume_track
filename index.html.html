@@ -1,0 +1,2360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>내 소비 성향 & 만족도 트래커 | 정보 수행평가</title>
+    <meta name="description" content="데이터 기반으로 나의 지출 내역과 만족도(별점)를 분석하고 후회 지수 및 소비 성향을 진단하는 스마트 소비 트래커 웹앱">
+    
+    <!-- PWA(프로그레시브 웹 앱) 지원 설정 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="스마트 소비 트래커">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#4F46E5">
+    
+    <!-- Tailwind CSS & Chart.js CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Pretendard 웹폰트 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#EEF2FF',
+                            100: '#E0E7FF',
+                            500: '#6366F1',
+                            600: '#4F46E5',
+                            700: '#4338CA',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            color: #1E293B;
+            font-family: 'Pretendard', sans-serif;
+            background-color: #FFFFFF;
+            background-image:
+                radial-gradient(at 15% 15%, rgba(241, 245, 249, 0.9) 0px, transparent 50%),
+                radial-gradient(at 85% 85%, rgba(248, 250, 252, 0.9) 0px, transparent 50%);
+            background-attachment: fixed;
+            transition: background-color 0.35s ease;
+        }
+        
+        .stat-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .star-btn {
+            transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .star-btn:hover {
+            transform: scale(1.2);
+        }
+
+        .theme-swatch {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .theme-swatch:hover {
+            transform: scale(1.04);
+        }
+        .theme-swatch.active {
+            box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #4F46E5;
+        }
+
+        .tab-panel {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        header {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.65) 100%) !important;
+            backdrop-filter: blur(22px) saturate(160%) !important;
+            -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.95) !important;
+            box-shadow: 0 6px 24px -4px rgba(15, 23, 42, 0.07), inset 0 -1px 0 rgba(203, 213, 225, 0.5) !important;
+        }
+
+        main .bg-white,
+        main .bg-white\/90 {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.90) 0%, rgba(255, 255, 255, 0.68) 55%, rgba(255, 255, 255, 0.82) 100%) !important;
+            backdrop-filter: blur(20px) saturate(160%) !important;
+            -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+            border-top: 2px solid rgba(255, 255, 255, 1) !important;
+            border-left: 2px solid rgba(255, 255, 255, 0.95) !important;
+            border-right: 1.5px solid rgba(203, 213, 225, 0.65) !important;
+            border-bottom: 2.5px solid rgba(148, 163, 184, 0.45) !important;
+            box-shadow:
+                inset 0 2px 5px rgba(255, 255, 255, 1),
+                inset 0 -3px 8px rgba(148, 163, 184, 0.12),
+                0 16px 32px -8px rgba(15, 23, 42, 0.10),
+                0 6px 12px -3px rgba(15, 23, 42, 0.05) !important;
+        }
+
+        main .stat-card:hover {
+            transform: translateY(-4px) !important;
+            box-shadow:
+                inset 0 2px 8px rgba(255, 255, 255, 1),
+                inset 0 -3px 8px rgba(99, 102, 241, 0.12),
+                0 22px 38px -8px rgba(79, 70, 229, 0.15),
+                0 8px 16px -4px rgba(15, 23, 42, 0.08) !important;
+        }
+
+        main .bg-slate-50,
+        main .bg-slate-50\/90 {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 250, 252, 0.62) 100%) !important;
+            backdrop-filter: blur(14px) !important;
+            -webkit-backdrop-filter: blur(14px) !important;
+            border-top: 1.5px solid rgba(255, 255, 255, 0.98) !important;
+            border-left: 1.5px solid rgba(255, 255, 255, 0.92) !important;
+            border-right: 1px solid rgba(203, 213, 225, 0.6) !important;
+            border-bottom: 1.5px solid rgba(148, 163, 184, 0.4) !important;
+            box-shadow:
+                inset 0 1px 3px rgba(255, 255, 255, 0.95),
+                0 6px 14px -3px rgba(15, 23, 42, 0.06) !important;
+        }
+
+        main input[type="text"],
+        main input[type="number"],
+        main select {
+            background: rgba(255, 255, 255, 0.78) !important;
+            border: 1px solid rgba(148, 163, 184, 0.45) !important;
+            box-shadow: inset 0 2px 5px rgba(15, 23, 42, 0.06), 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+        }
+
+        main input:focus,
+        main select:focus {
+            background: #FFFFFF !important;
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15), inset 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-primary-100 selection:text-primary-700 min-h-screen flex flex-col">
+
+    <!-- 상단 네비게이션 / 헤더 영역 -->
+    <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <!-- 로고 -->
+            <div onclick="switchTab('home')" class="flex items-center gap-2.5 min-w-0 cursor-pointer">
+                <div class="w-9 h-9 rounded-xl bg-primary-600 flex items-center justify-center text-white font-bold text-lg shadow-sm shadow-primary-500/30 shrink-0">
+                    ₩
+                </div>
+                <div class="truncate">
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-none truncate">스마트 소비 트래커</h1>
+                    <span class="text-[11px] sm:text-xs font-medium text-slate-500 hidden lg:inline">데이터 기반 소비 성향 & 만족도 분석기</span>
+                </div>
+            </div>
+
+            <!-- 중앙 방(탭) 전환 버튼 -->
+            <nav aria-label="메인 메뉴" class="flex items-center bg-slate-100/90 p-1 rounded-2xl border border-slate-200/60 shrink-0">
+                <button type="button" id="nav-home" onclick="switchTab('home')"
+                    class="nav-tab-btn px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer bg-white text-primary-600 shadow-xs">
+                    🏠 HOME
+                </button>
+                <button type="button" id="nav-theme" onclick="switchTab('theme')"
+                    class="nav-tab-btn px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer text-slate-500 hover:text-slate-800">
+                    🎨 THEME
+                </button>
+                <button type="button" id="nav-my" onclick="switchTab('my')"
+                    class="nav-tab-btn px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer text-slate-500 hover:text-slate-800">
+                    👤 MY
+                </button>
+            </nav>
+
+            <!-- 우측 도구 버튼 -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button" onclick="loadSampleData()" title="발표 시연용 예시 데이터 자동 입력"
+                    class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-primary-50 text-primary-700 hover:bg-primary-100 transition-colors cursor-pointer">
+                    ✨ <span class="hidden sm:inline">예시 채우기</span>
+                </button>
+                <button type="button" onclick="confirmReset()" title="모든 소비 내역 초기화"
+                    class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer">
+                    🗑️ <span class="hidden md:inline">초기화</span>
+                </button>
+                <button type="button" onclick="downloadHtmlApp()" title="GitHub 배포용 index.html 파일로 저장"
+                    class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition-colors cursor-pointer">
+                    📥 <span class="hidden sm:inline">파일 저장</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 알림 토스트 -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl text-sm font-medium flex items-center gap-2.5">
+            <span id="toast-icon">✅</span>
+            <span id="toast-msg">알림 메시지</span>
+        </div>
+    </div>
+
+    <!-- 초기화 확인 모달 -->
+    <div id="reset-modal" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
+            <h3 class="text-lg font-bold text-slate-900 mb-2">데이터를 모두 초기화할까요?</h3>
+            <p class="text-sm text-slate-500 mb-6">저장된 모든 소비 내역이 삭제되며 되돌릴 수 없습니다. (프로필과 테마는 유지됩니다)</p>
+            <div class="flex gap-2.5">
+                <button type="button" onclick="closeResetModal()" class="flex-1 py-2.5 rounded-xl font-semibold text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer">
+                    취소
+                </button>
+                <button type="button" onclick="executeReset()" class="flex-1 py-2.5 rounded-xl font-semibold text-sm bg-rose-600 text-white hover:bg-rose-700 cursor-pointer">
+                    전체 삭제
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 메인 콘텐츠 컨테이너 -->
+    <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1">
+
+        <!-- =====================================================================
+             [VIEW 1] 🏠 HOME 탭
+        ====================================================================== -->
+        <section id="view-home" class="tab-panel space-y-6">
+            
+            <!-- 상단 프로필 미니 배너 -->
+            <div class="bg-white/90 backdrop-blur-xs rounded-3xl p-4 sm:px-6 border border-slate-200/70 shadow-xs flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div id="home-avatar-preview" class="w-11 h-11 rounded-2xl bg-primary-100 text-primary-700 flex items-center justify-center text-xl font-bold overflow-hidden border border-primary-200 shrink-0">
+                        🧑‍🎓
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="home-nickname-display" class="font-bold text-slate-900 text-sm sm:text-base">스마트 학생</span>
+                            <span id="home-ai-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-50 text-primary-700 border border-primary-200/70">
+                                🌱 새싹 기록가
+                            </span>
+                        </div>
+                        <p id="home-motto-display" class="text-xs text-slate-500 mt-0.5">오늘도 후회 없는 가치 소비를 실천해 봐요!</p>
+                    </div>
+                </div>
+                <button type="button" onclick="switchTab('my')" class="text-xs font-semibold text-primary-600 hover:text-primary-700 bg-primary-50/80 hover:bg-primary-100 px-3 py-2 rounded-xl transition-colors cursor-pointer">
+                    내 분석 리포트 자세히 보기 →
+                </button>
+            </div>
+
+            <!-- [1단: 맨 위] 왼쪽(슬림 소비 기록 칸) + 오른쪽(한 달 지출 금액 & AI 실시간 소비 코치) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                
+                <!-- 왼쪽 6칸: ✍️ 새 소비 내역 기록하기 -->
+                <div class="lg:col-span-6 bg-white rounded-3xl p-5 shadow-xs border border-slate-100 flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">✍️ 새 소비 기록하기</h2>
+                            <span class="text-[11px] font-medium text-slate-400 hidden sm:inline">간편 입력</span>
+                        </div>
+                        <span id="rating-label" class="text-xs font-bold text-primary-600">5점 · 대만족!</span>
+                    </div>
+
+                    <form id="expense-form" onsubmit="handleAddExpense(event)" class="space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                            <div class="sm:col-span-5">
+                                <label for="item-name" class="block text-[11px] font-bold text-slate-600 mb-1">지출 항목명</label>
+                                <input type="text" id="item-name" required placeholder="예: 삼각김밥, 볼펜"
+                                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:bg-white focus:border-primary-500 transition-all">
+                            </div>
+                            <div class="sm:col-span-4">
+                                <label for="item-amount" class="block text-[11px] font-bold text-slate-600 mb-1">금액 (원)</label>
+                                <input type="number" id="item-amount" required min="10" step="10" placeholder="예: 4500"
+                                    class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:bg-white focus:border-primary-500 transition-all">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label for="item-category" class="block text-[11px] font-bold text-slate-600 mb-1">분야</label>
+                                <select id="item-category"
+                                    class="w-full px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:bg-white focus:border-primary-500 transition-all cursor-pointer">
+                                    <option value="식비/간식">🍔 식비/간식</option>
+                                    <option value="문구/잡화">✏️ 문구/잡화</option>
+                                    <option value="취미/여가">🎮 취미/여가</option>
+                                    <option value="교통/기타">🚌 교통/기타</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 pt-1">
+                            <div class="flex items-center justify-between bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80 flex-1 min-w-[200px]">
+                                <span class="text-[11px] font-bold text-slate-600">만족도</span>
+                                <div class="flex items-center gap-1" id="star-selector">
+                                    <button type="button" onclick="setRating(1)" class="star-btn text-xl cursor-pointer" data-star="1">⭐</button>
+                                    <button type="button" onclick="setRating(2)" class="star-btn text-xl cursor-pointer" data-star="2">⭐</button>
+                                    <button type="button" onclick="setRating(3)" class="star-btn text-xl cursor-pointer" data-star="3">⭐</button>
+                                    <button type="button" onclick="setRating(4)" class="star-btn text-xl cursor-pointer" data-star="4">⭐</button>
+                                    <button type="button" onclick="setRating(5)" class="star-btn text-xl cursor-pointer" data-star="5">⭐</button>
+                                </div>
+                                <input type="hidden" id="item-rating" value="5">
+                            </div>
+
+                            <button type="submit"
+                                class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs sm:text-sm shadow-sm shadow-primary-500/25 transition-all cursor-pointer shrink-0">
+                                + 기록 추가
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- 오른쪽 6칸: 💳 한 달 지출 금액 + 🤖 AI 실시간 소비 코치 -->
+                <div class="lg:col-span-6 flex flex-col justify-between gap-3.5">
+                    <div class="stat-card bg-white rounded-3xl px-5 py-4 shadow-xs border border-slate-100 flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <span class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl shrink-0">💳</span>
+                            <div>
+                                <div id="metric-total-label" class="text-xs font-bold text-slate-500">이번 달 지출 금액</div>
+                                <div id="metric-total" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">0원</div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="metric-count" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">이번 달 0건</span>
+                            <p class="text-[11px] text-slate-400 mt-1">한 달 기준 실시간 합산</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-gradient-to-r from-primary-600 to-indigo-600 rounded-3xl p-4 sm:p-5 text-white shadow-md shadow-primary-500/20 flex-1 flex items-center">
+                        <div class="flex items-start gap-3.5 w-full">
+                            <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-xs flex items-center justify-center text-xl shrink-0">
+                                🤖
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-xs font-bold uppercase tracking-wider text-indigo-100">AI 실시간 소비 코치</span>
+                                    <span id="home-coach-tag" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white">분석 대기중</span>
+                                </div>
+                                <p id="home-ai-advice" class="text-xs sm:text-sm font-medium leading-relaxed text-white/95">
+                                    소비 내역을 입력하거나 상단의 [✨ 예시 채우기] 버튼을 누르면 별점과 지출 패턴을 분석해 맞춤 충고를 드려요!
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [2단: 중간] ⭐ 평점 & 후회 지수 & 최고/최악 소비 요약 + 📋 분야별 소비 내역 리스트 -->
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div class="stat-card bg-white rounded-3xl p-4 shadow-xs border border-slate-100">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-bold text-slate-500">평균 만족도 평점</span>
+                            <span class="w-7 h-7 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center text-sm">⭐</span>
+                        </div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="metric-avg-rating" class="text-xl font-extrabold text-slate-900">0.0</span>
+                            <span class="text-xs font-bold text-slate-400">/ 5.0점</span>
+                        </div>
+                        <div id="metric-stars-visual" class="text-xs text-amber-400 mt-1 tracking-wider">☆☆☆☆☆</div>
+                    </div>
+
+                    <div class="stat-card bg-white rounded-3xl p-4 shadow-xs border border-slate-100">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-xs font-bold text-slate-500">후회 지수 (★2↓)</span>
+                            <span id="home-grade-pill" class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-emerald-50 text-emerald-700">S등급</span>
+                        </div>
+                        <div id="metric-regret" class="text-xl font-extrabold text-rose-600">0.0%</div>
+                        <p id="metric-regret-amount" class="text-xs text-slate-400 mt-1">후회 지출 0원</p>
+                    </div>
+
+                    <div class="stat-card bg-white rounded-3xl p-4 shadow-xs border border-emerald-100/80">
+                        <div class="flex items-center gap-1.5 mb-1.5">
+                            <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-700">🏆 최고의 가성비</span>
+                        </div>
+                        <div id="best-item-name" class="font-bold text-slate-900 text-sm truncate">아직 기록이 없어요</div>
+                        <div id="best-item-detail" class="text-[11px] text-slate-500 mt-1 truncate">만족도가 가장 높은 항목</div>
+                    </div>
+
+                    <div class="stat-card bg-white rounded-3xl p-4 shadow-xs border border-rose-100/80">
+                        <div class="flex items-center gap-1.5 mb-1.5">
+                            <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-rose-50 text-rose-700">💸 가장 후회되는 소비</span>
+                        </div>
+                        <div id="worst-item-name" class="font-bold text-slate-900 text-sm truncate">아직 기록이 없어요</div>
+                        <div id="worst-item-detail" class="text-[11px] text-slate-500 mt-1 truncate">별점이 가장 낮은 항목</div>
+                    </div>
+                </div>
+
+                <!-- 📋 분야별 소비 내역 리스트 -->
+                <div class="bg-white rounded-3xl p-6 shadow-xs border border-slate-100">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">📋 분야별 소비 내역 리스트</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">분야별로 소비 기록이 자동 분류되어 표시됩니다 (별점 2점 이하 = 후회 소비)</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-wrap" id="category-filters"></div>
+                    </div>
+
+                    <!-- '+ 추가' 버튼 클릭 시 나타나는 새 분야 입력 창 -->
+                    <div id="new-category-box" class="hidden mb-4 p-3.5 rounded-2xl bg-slate-50 border border-primary-200 flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <span class="text-xs font-bold text-primary-700 shrink-0">✨ 새 분야 이름:</span>
+                        <input type="text" id="new-category-input" maxlength="10" placeholder="예: 패션/미용, 도서, 카페"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault(); addNewCategory();}"
+                            class="flex-1 min-w-[150px] px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-medium focus:outline-none focus:border-primary-500">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="addNewCategory()" class="px-3.5 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold cursor-pointer">등록</button>
+                            <button type="button" onclick="toggleAddCategoryBox(false)" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-semibold cursor-pointer">취소</button>
+                        </div>
+                    </div>
+
+                    <!-- 분야가 7개 이상일 때 나타나는 창 내부 슬라이드 네비게이션 -->
+                    <div id="category-slider-controls" class="hidden mb-3 flex items-center justify-between bg-slate-50/90 px-3.5 py-2 rounded-2xl border border-slate-200/70">
+                        <button type="button" id="cat-slide-prev" onclick="changeCategorySlide(-1)"
+                            class="px-3 py-1 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer">
+                            ◀ 이전 창
+                        </button>
+                        <div class="flex items-center gap-2">
+                            <span id="cat-slide-indicator" class="text-xs font-extrabold text-primary-700">1 / 2 창</span>
+                            <div id="cat-slide-dots" class="flex items-center gap-1"></div>
+                        </div>
+                        <button type="button" id="cat-slide-next" onclick="changeCategorySlide(1)"
+                            class="px-3 py-1 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 cursor-pointer">
+                            다음 창 ▶
+                        </button>
+                    </div>
+
+                    <!-- 슬라이드 가능한 분야 카드 컨테이너 -->
+                    <div id="expense-list-viewport" class="overflow-hidden">
+                        <div id="expense-list" class="grid grid-cols-1 md:grid-cols-2 gap-4 transition-all duration-300"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [3단: 맨 아래] 📊 도넛 차트 & 막대 차트 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-3xl p-6 shadow-xs border border-slate-100">
+                    <h3 class="text-base font-bold text-slate-900 mb-1">🍩 분야별 지출 금액 비율</h3>
+                    <p class="text-xs text-slate-500 mb-4">어느 분야에 가장 많은 용돈을 사용했을까요?</p>
+                    <div class="relative h-60 flex items-center justify-center">
+                        <canvas id="categoryDonutChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-3xl p-6 shadow-xs border border-slate-100">
+                    <h3 class="text-base font-bold text-slate-900 mb-1">📊 분야별 평균 만족도 (별점)</h3>
+                    <p class="text-xs text-slate-500 mb-4">지출 대비 만족도가 가장 높은 효자 분야는?</p>
+                    <div class="relative h-60 flex items-center justify-center">
+                        <canvas id="satisfactionBarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [4단] 📅 이번 달 소비 달력 & 전월 대비 소비 변화 분석 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- 왼쪽 8칸: 이번 달 소비 달력 -->
+                <div id="calendar-card-container" class="lg:col-span-8 bg-white rounded-3xl p-6 shadow-xs border border-slate-100 relative z-20">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 id="calendar-month-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">12월 December</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">날짜를 선택하면 옆에 말풍선으로 소비 내역이 나타납니다</p>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="changeCalendarMonth(-1)" class="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer">◀ 이전 달</button>
+                            <button type="button" onclick="resetCalendarToToday()" class="px-2.5 py-1 rounded-xl bg-primary-50 hover:bg-primary-100 text-xs font-bold text-primary-700 cursor-pointer">이번 달</button>
+                            <button type="button" onclick="changeCalendarMonth(1)" class="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer">다음 달 ▶</button>
+                        </div>
+                    </div>
+
+                    <!-- 요일 헤더 -->
+                    <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-bold text-slate-400 mb-2">
+                        <div class="text-rose-400">일</div>
+                        <div>월</div>
+                        <div>화</div>
+                        <div>수</div>
+                        <div>목</div>
+                        <div>금</div>
+                        <div class="text-indigo-400">토</div>
+                    </div>
+
+                    <!-- 달력 날짜 그리드 -->
+                    <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+
+                    <!-- 날짜 클릭 시 선택한 날짜 바로 우측 옆에 뜨는 iMessage 채팅 말풍선 -->
+                    <div id="imessage-bubble" class="hidden absolute z-50 w-60 sm:w-64 rounded-[22px] text-white p-3.5 transition-all duration-150"
+                        style="background-color: #007AFF; box-shadow: 0 14px 30px -6px rgba(0, 122, 255, 0.55); z-index: 999;">
+                        <svg class="w-4 h-4 absolute bottom-3 -left-2.5" style="color: #007AFF;" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M16 0 C12 8, 6 13, 0 15 C6 16, 12 15, 16 12 Z"/>
+                        </svg>
+                        <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/25">
+                            <span id="bubble-date-title" class="text-xs font-extrabold text-white truncate">날짜 상세 내역</span>
+                            <button type="button" onclick="closeCalendarBubble()" class="text-[11px] text-white hover:bg-white/30 px-1.5 py-0.5 rounded-full bg-white/20 cursor-pointer shrink-0">✕</button>
+                        </div>
+                        <div id="bubble-expense-items" class="space-y-1.5 max-h-44 overflow-y-auto text-xs pr-0.5"></div>
+                    </div>
+                </div>
+
+                <!-- 오른쪽 4칸: 전월 대비 소비 변화 분석 창 -->
+                <div class="lg:col-span-4 bg-white rounded-3xl p-6 shadow-xs border border-slate-100 flex flex-col justify-between space-y-4 relative z-10">
+                    <div>
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700">MONTH COMPARISON</span>
+                        <h3 class="text-base font-bold text-slate-900 mt-2">📈 전월 대비 소비 변화</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">지난달 지출과 이번 달 지출 규모를 비교합니다</p>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-3">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold text-slate-500">지난달 총 지출</span>
+                            <span id="prev-month-total" class="font-bold text-slate-700">0원</span>
+                        </div>
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-semibold text-slate-500">이번 달 총 지출</span>
+                            <span id="curr-month-total" class="font-extrabold text-slate-900">0원</span>
+                        </div>
+                        <div class="pt-2.5 border-t border-slate-200/80 flex items-center justify-between">
+                            <span class="text-xs font-bold text-slate-600">전월 대비 증감</span>
+                            <span id="month-diff-badge" class="px-2.5 py-1 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700">변동 없음</span>
+                        </div>
+                    </div>
+
+                    <div class="p-4 rounded-2xl bg-primary-50/70 border border-primary-100">
+                        <p id="month-comparison-comment" class="text-xs font-medium text-slate-700 leading-relaxed">
+                            이번 달과 지난달의 소비 데이터를 비교해 지출 추이를 분석해 드립니다.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- =====================================================================
+             [VIEW 2] 🎨 THEME 탭: 파스텔 컬러 + 감성 배경 + 내 사진 업로드 + 색깔 스펙트럼
+        ====================================================================== -->
+        <section id="view-theme" class="tab-panel hidden space-y-6">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-slate-100">
+                <div class="max-w-2xl mb-6">
+                    <span class="px-3 py-1 rounded-full text-xs font-bold bg-primary-50 text-primary-700">PERSONALIZE THEME</span>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">🎨 나만의 배경 테마 컬러 & 사진 선택</h2>
+                    <p class="text-sm text-slate-500 mt-1">눈이 편안한 파스텔 톤과 감성 배경 테마, 또는 내 갤러리 사진과 컬러 스펙트럼으로 배경을 직접 꾸며보세요.</p>
+                </div>
+
+                <!-- 기본 배경 테마 통합 그리드 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <button type="button" onclick="applyTheme('#FFFFFF', '클린 화이트')" data-theme="#FFFFFF"
+                        class="theme-swatch group text-left p-4 rounded-3xl border-2 border-slate-200 bg-white cursor-pointer flex flex-col justify-between h-36">
+                        <div class="w-full h-16 rounded-2xl border border-slate-200 shadow-inner" style="background-color: #FFFFFF;"></div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">클린 화이트</div>
+                            <div class="text-xs text-slate-400 font-mono mt-0.5">#FFFFFF · 기본값</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="applyTheme('#fae5ef', '소프트 블라썸 핑크')" data-theme="#fae5ef"
+                        class="theme-swatch group text-left p-4 rounded-3xl border-2 border-slate-200 bg-white cursor-pointer flex flex-col justify-between h-36">
+                        <div class="w-full h-16 rounded-2xl border border-pink-200/60 shadow-inner" style="background-color: #fae5ef;"></div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">블라썸 핑크</div>
+                            <div class="text-xs text-slate-400 font-mono mt-0.5">#fae5ef</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="applyTheme('#e5faf6', '프레시 민트 아쿠아')" data-theme="#e5faf6"
+                        class="theme-swatch group text-left p-4 rounded-3xl border-2 border-slate-200 bg-white cursor-pointer flex flex-col justify-between h-36">
+                        <div class="w-full h-16 rounded-2xl border border-teal-200/60 shadow-inner" style="background-color: #e5faf6;"></div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">민트 아쿠아</div>
+                            <div class="text-xs text-slate-400 font-mono mt-0.5">#e5faf6</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="applyTheme('#f4fae5', '코지 라임 크림')" data-theme="#f4fae5"
+                        class="theme-swatch group text-left p-4 rounded-3xl border-2 border-slate-200 bg-white cursor-pointer flex flex-col justify-between h-36">
+                        <div class="w-full h-16 rounded-2xl border border-lime-200/60 shadow-inner" style="background-color: #f4fae5;"></div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">라임 크림</div>
+                            <div class="text-xs text-slate-400 font-mono mt-0.5">#f4fae5</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="applyTheme('#e5e6fa', '드리미 라벤더 미스트')" data-theme="#e5e6fa"
+                        class="theme-swatch group text-left p-4 rounded-3xl border-2 border-slate-200 bg-white cursor-pointer flex flex-col justify-between h-36">
+                        <div class="w-full h-16 rounded-2xl border border-indigo-200/60 shadow-inner" style="background-color: #e5e6fa;"></div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">라벤더 미스트</div>
+                            <div class="text-xs text-slate-400 font-mono mt-0.5">#e5e6fa</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="applyPresetPhotoTheme('sunset')" data-photo-preset="sunset"
+                        class="theme-swatch group text-left p-4 rounded-3xl border-2 border-slate-200 bg-white cursor-pointer flex flex-col justify-between h-36">
+                        <div class="w-full h-16 rounded-2xl overflow-hidden border border-slate-200 shadow-inner bg-cover bg-center"
+                            style="background-image: linear-gradient(135deg, #ff9a9e 0%, #fecfef 45%, #a18cd1 100%);"></div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">🌅 노을빛 구름 하늘</div>
+                            <div class="text-xs text-slate-400 mt-0.5">따뜻한 파스텔 선셋 뷰</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="applyPresetPhotoTheme('ocean')" data-photo-preset="ocean"
+                        class="theme-swatch group text-left p-4 rounded-3xl border-2 border-slate-200 bg-white cursor-pointer flex flex-col justify-between h-36">
+                        <div class="w-full h-16 rounded-2xl overflow-hidden border border-slate-200 shadow-inner bg-cover bg-center"
+                            style="background-image: linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%);"></div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">🌊 맑은 바다 & 윤슬</div>
+                            <div class="text-xs text-slate-400 mt-0.5">시원하고 청량한 블루 오션</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="applyPresetPhotoTheme('aurora')" data-photo-preset="aurora"
+                        class="theme-swatch group text-left p-4 rounded-3xl border-2 border-slate-200 bg-white cursor-pointer flex flex-col justify-between h-36">
+                        <div class="w-full h-16 rounded-2xl overflow-hidden border border-slate-200 shadow-inner bg-cover bg-center"
+                            style="background-image: linear-gradient(135deg, #a8edea 0%, #fed6e3 50%, #d299c2 100%);"></div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">🌌 파스텔 오로라 밤하늘</div>
+                            <div class="text-xs text-slate-400 mt-0.5">몽환적인 은하수 그라데이션</div>
+                        </div>
+                    </button>
+
+                    <button type="button" onclick="applyPresetPhotoTheme('forest')" data-photo-preset="forest"
+                        class="theme-swatch group text-left p-4 rounded-3xl border-2 border-slate-200 bg-white cursor-pointer flex flex-col justify-between h-36">
+                        <div class="w-full h-16 rounded-2xl overflow-hidden border border-slate-200 shadow-inner bg-cover bg-center"
+                            style="background-image: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);"></div>
+                        <div>
+                            <div class="font-bold text-sm text-slate-900">🌿 싱그러운 아침 숲길</div>
+                            <div class="text-xs text-slate-400 mt-0.5">눈이 편안한 그린 힐링 뷰</div>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- 하단 2분할 영역: 왼쪽(내 사진으로 배경 테마 꾸미기) + 오른쪽(원형 색깔 스펙트럼 테마 설정) -->
+                <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                    <!-- 왼쪽 반: 내 사진으로 배경 테마 꾸미기 -->
+                    <div class="p-5 rounded-3xl bg-slate-50/90 border border-slate-200/80 flex flex-col justify-between space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3">
+                                <div id="custom-bg-thumb" class="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-xl overflow-hidden shrink-0 shadow-2xs">
+                                    🖼️
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <h3 class="text-sm font-bold text-slate-900">📷 내 사진으로 배경 테마 꾸미기</h3>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-600">영구 유지</span>
+                                    </div>
+                                    <p class="text-xs text-slate-500 mt-1">좋아하는 사진을 배경으로 설정합니다.</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <label class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs">
+                                    📁 사진 불러오기
+                                    <input type="file" id="theme-bg-input" accept="image/*" onchange="handleCustomBgUpload(event)" class="hidden">
+                                </label>
+                                <button type="button" id="remove-custom-bg-btn" onclick="applyTheme('#FFFFFF', '클린 화이트')"
+                                    class="hidden px-2.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer">
+                                    해제
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 업로드했던 사진 내역 목록 -->
+                        <div id="uploaded-bg-history-wrapper" class="hidden pt-3 border-t border-slate-200/80">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-bold text-slate-700">📂 업로드했던 사진 내역</span>
+                                <span id="uploaded-bg-count" class="text-[11px] font-semibold text-slate-400">0장</span>
+                            </div>
+                            <div id="uploaded-bg-history-list" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+                        </div>
+                    </div>
+
+                    <!-- 오른쪽 반: 원형 색깔 스펙트럼 직접 선택 창 -->
+                    <div class="p-5 rounded-3xl bg-slate-50/90 border border-slate-200/80 flex flex-col justify-between space-y-4">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">🌈 색깔 스펙트럼 직접 테마 설정</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">원형 컬러 휠을 클릭해 원하는 배경색을 직접 골라보세요.</p>
+                            </div>
+                            <span id="spectrum-hex-badge" class="px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-white border border-slate-200 text-slate-700">#E0E7FF</span>
+                        </div>
+
+                        <div class="flex flex-wrap sm:flex-nowrap items-center gap-4">
+                            <div class="relative mx-auto sm:mx-0 shrink-0">
+                                <canvas id="color-spectrum-wheel" width="136" height="136" class="rounded-full cursor-crosshair shadow-inner border-2 border-white"></canvas>
+                                <div id="spectrum-picker-cursor" class="w-4 h-4 rounded-full border-2 border-white shadow-md pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" style="background-color: #E0E7FF;"></div>
+                            </div>
+
+                            <div class="flex-1 min-w-[150px] space-y-2.5">
+                                <div>
+                                    <div class="flex justify-between text-[11px] font-bold text-slate-600 mb-1">
+                                        <span>파스텔 밝기 조절</span>
+                                        <span id="spectrum-lightness-val">92%</span>
+                                    </div>
+                                    <input type="range" id="spectrum-lightness" min="45" max="98" value="92" oninput="updateSpectrumFromControls()"
+                                        class="w-full accent-primary-600 cursor-pointer">
+                                </div>
+                                <button type="button" onclick="applySelectedSpectrumColor()"
+                                    class="w-full py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold shadow-xs cursor-pointer">
+                                    선택한 색상 테마 적용
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 최근 선택한 색깔 최대 5개 누적 -->
+                        <div class="pt-3 border-t border-slate-200/80 flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-700">🕒 최근 선택 색상 (최대 5개)</span>
+                            <div id="recent-spectrum-colors" class="flex items-center gap-1.5"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 현재 적용 상태 안내 바 -->
+                <div class="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <span id="current-theme-dot" class="w-6 h-6 rounded-full border border-slate-300 shadow-xs bg-cover bg-center" style="background-color: #FFFFFF;"></span>
+                        <span class="text-sm font-medium text-slate-700">현재 적용된 배경 테마: <strong id="current-theme-name" class="text-slate-900">클린 화이트 (#FFFFFF)</strong></span>
+                    </div>
+                    <button type="button" onclick="switchTab('home')" class="px-4 py-2 rounded-xl bg-primary-600 text-white text-xs font-bold hover:bg-primary-700 cursor-pointer">
+                        적용된 화면 보러가기 (HOME)
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             [VIEW 3] 👤 MY 탭: 내 프로필 설정 + AI 소비 성향 별명 + 후회 지수 등급 리포트
+        ====================================================================== -->
+        <section id="view-my" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <div class="lg:col-span-5 bg-white rounded-3xl p-6 shadow-xs border border-slate-100">
+                    <h2 class="text-lg font-bold text-slate-900 mb-1">👤 내 프로필 설정</h2>
+                    <p class="text-xs text-slate-500 mb-5">나만의 아바타와 닉네임을 설정해 포트폴리오를 완성하세요</p>
+
+                    <form onsubmit="saveProfile(event)" class="space-y-4">
+                        <div class="flex items-center gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
+                            <div id="my-avatar-preview" class="w-16 h-16 rounded-2xl bg-primary-100 text-primary-700 flex items-center justify-center text-3xl font-bold overflow-hidden border-2 border-white shadow-sm shrink-0">
+                                🧑‍🎓
+                            </div>
+                            <div class="space-y-2 flex-1 min-w-0">
+                                <label class="inline-block px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer shadow-2xs">
+                                    📷 내 사진 업로드
+                                    <input type="file" id="profile-image-input" accept="image/*" onchange="handleImageUpload(event)" class="hidden">
+                                </label>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <button type="button" onclick="selectEmojiAvatar('🧑‍🎓')" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-sm hover:scale-110 transition-transform cursor-pointer">🧑‍🎓</button>
+                                    <button type="button" onclick="selectEmojiAvatar('🐱')" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-sm hover:scale-110 transition-transform cursor-pointer">🐱</button>
+                                    <button type="button" onclick="selectEmojiAvatar('🐰')" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-sm hover:scale-110 transition-transform cursor-pointer">🐰</button>
+                                    <button type="button" onclick="selectEmojiAvatar('🦊')" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-sm hover:scale-110 transition-transform cursor-pointer">🦊</button>
+                                    <button type="button" onclick="selectEmojiAvatar('🚀')" class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-sm hover:scale-110 transition-transform cursor-pointer">🚀</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="profile-nickname" class="block text-xs font-bold text-slate-700 mb-1.5">닉네임</label>
+                            <input type="text" id="profile-nickname" maxlength="16" placeholder="예: 1학년 3반 김정보"
+                                class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:bg-white focus:border-primary-500">
+                        </div>
+
+                        <div>
+                            <label for="profile-motto" class="block text-xs font-bold text-slate-700 mb-1.5">나의 소비 다짐 한 줄</label>
+                            <input type="text" id="profile-motto" maxlength="40" placeholder="예: 충동구매 멈춰! 꼭 필요한 곳에만 쓰자"
+                                class="w-full px-4 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:bg-white focus:border-primary-500">
+                        </div>
+
+                        <button type="submit"
+                            class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition-colors cursor-pointer">
+                            프로필 저장하기
+                        </button>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="bg-gradient-to-br from-indigo-600 via-primary-600 to-purple-600 rounded-3xl p-6 sm:p-8 text-white shadow-lg shadow-primary-500/20">
+                        <div class="flex items-center justify-between gap-2 mb-3">
+                            <span class="px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur-xs">AI 소비 성향 진단 결과</span>
+                            <span class="text-xs text-indigo-100">실시간 데이터 기반</span>
+                        </div>
+                        <div class="flex items-center gap-4 my-4">
+                            <div id="ai-persona-icon" class="w-16 h-16 rounded-3xl bg-white/15 backdrop-blur-xs flex items-center justify-center text-4xl shrink-0">
+                                🌱
+                            </div>
+                            <div>
+                                <div class="text-xs text-indigo-100 font-medium">당신의 소비 캐릭터 별명은</div>
+                                <h3 id="ai-persona-title" class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-0.5">새싹 기록가</h3>
+                            </div>
+                        </div>
+                        <p id="ai-persona-desc" class="text-sm text-indigo-50 leading-relaxed bg-black/15 rounded-2xl p-4">
+                            아직 소비 데이터가 충분하지 않아요. HOME 탭에서 지출 내역을 기록하면 AI가 소비 패턴을 분석해 전용 별명을 부여해 드립니다!
+                        </p>
+                    </div>
+
+                    <div class="bg-white rounded-3xl p-6 shadow-xs border border-slate-100">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">🏅 후회 지수 & 소비 건전성 등급표</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">전체 지출 중 별점 2점 이하(후회 소비) 금액이 차지하는 비율로 산출됩니다</p>
+                            </div>
+                            <div id="regret-grade-badge" class="px-4 py-2 rounded-2xl font-extrabold text-base bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                S등급
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 mb-4">
+                            <div class="flex justify-between text-xs font-bold">
+                                <span class="text-slate-600">현재 후회 지출 비율</span>
+                                <span id="my-regret-percent" class="text-rose-600">0.0%</span>
+                            </div>
+                            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                                <div id="my-regret-bar" class="h-full bg-emerald-500 transition-all duration-500 rounded-full" style="width: 0%"></div>
+                            </div>
+                            <div class="flex justify-between text-[11px] text-slate-400">
+                                <span>0% (S등급: 완벽)</span>
+                                <span>15% (A등급)</span>
+                                <span>30% (B등급)</span>
+                                <span>50%+ (D등급: 위험)</span>
+                            </div>
+                        </div>
+
+                        <div id="regret-grade-comment" class="p-4 rounded-2xl bg-slate-50 text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">
+                            완벽에 가까운 합리적 소비 습관을 가지고 있어요!
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-400">
+        고등학교 정보 교과 수행평가 포트폴리오 · 내 소비 성향 & 만족도 트래커 (HTML5 + Tailwind CSS + Chart.js)
+    </footer>
+
+    <script>
+        const STORAGE_KEYS = {
+            EXPENSES: 'smart_expense_tracker_v2',
+            PROFILE: 'smart_expense_profile_v2',
+            THEME: 'smart_expense_theme_v2',
+            BG_HISTORY: 'smart_expense_bg_history_v1',
+            CATEGORIES: 'smart_expense_categories_v1',
+            RECENT_COLORS: 'smart_expense_recent_colors_v1'
+        };
+
+        const DEFAULT_CATEGORIES = ['식비/간식', '문구/잡화', '취미/여가', '교통/기타'];
+
+        const CATEGORY_STYLE_POOL = [
+            { icon: '🍔', badgeBg: 'bg-orange-50', badgeText: 'text-orange-700', border: 'border-orange-100', chartColor: '#F97316' },
+            { icon: '✏️', badgeBg: 'bg-sky-50', badgeText: 'text-sky-700', border: 'border-sky-100', chartColor: '#0EA5E9' },
+            { icon: '🎮', badgeBg: 'bg-purple-50', badgeText: 'text-purple-700', border: 'border-purple-100', chartColor: '#8B5CF6' },
+            { icon: '🚌', badgeBg: 'bg-emerald-50', badgeText: 'text-emerald-700', border: 'border-emerald-100', chartColor: '#10B981' },
+            { icon: '🛍️', badgeBg: 'bg-pink-50', badgeText: 'text-pink-700', border: 'border-pink-100', chartColor: '#EC4899' },
+            { icon: '📚', badgeBg: 'bg-amber-50', badgeText: 'text-amber-700', border: 'border-amber-100', chartColor: '#F59E0B' },
+            { icon: '☕', badgeBg: 'bg-teal-50', badgeText: 'text-teal-700', border: 'border-teal-100', chartColor: '#14B8A6' },
+            { icon: '🎵', badgeBg: 'bg-indigo-50', badgeText: 'text-indigo-700', border: 'border-indigo-100', chartColor: '#6366F1' }
+        ];
+
+        const PHOTO_PRESETS = {
+            sunset: {
+                name: '노을빛 구름 하늘',
+                bgColor: '#fecfef',
+                bgImage: 'linear-gradient(135deg, #ff9a9e 0%, #fecfef 45%, #a18cd1 100%)'
+            },
+            ocean: {
+                name: '맑은 바다 & 윤슬',
+                bgColor: '#89f7fe',
+                bgImage: 'linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%)'
+            },
+            aurora: {
+                name: '파스텔 오로라 밤하늘',
+                bgColor: '#fed6e3',
+                bgImage: 'linear-gradient(135deg, #a8edea 0%, #fed6e3 50%, #d299c2 100%)'
+            },
+            forest: {
+                name: '싱그러운 아침 숲길',
+                bgColor: '#d4fc79',
+                bgImage: 'linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%)'
+            }
+        };
+
+        let expenses = [];
+        let categories = [...DEFAULT_CATEGORIES];
+        let currentFilter = 'ALL';
+        let currentCategorySlidePage = 0;
+        let donutChartInstance = null;
+        let barChartInstance = null;
+        let uploadedBgHistory = [];
+        let recentSpectrumColors = [];
+
+        let selectedHue = 230;
+        let selectedSat = 65;
+
+        let calYear = new Date().getFullYear();
+        let calMonth = new Date().getMonth();
+        let selectedFullDate = null;
+        let bubbleAutoCloseTimer = null;
+
+        let userProfile = {
+            nickname: '스마트 학생',
+            motto: '오늘도 후회 없는 가치 소비를 실천해 봐요!',
+            avatarType: 'emoji',
+            avatarValue: '🧑‍🎓'
+        };
+
+        let currentTheme = {
+            color: '#FFFFFF',
+            name: '클린 화이트',
+            customBgImage: null,
+            presetKey: null
+        };
+
+        window.onload = function () {
+            loadFromStorage();
+            initColorSpectrumWheel();
+            initSlideTouchSwipe();
+            setRating(5);
+            renderAll();
+
+            document.addEventListener('click', function (e) {
+                const bubble = document.getElementById('imessage-bubble');
+                if (!bubble || bubble.classList.contains('hidden')) return;
+                if (bubble.contains(e.target)) return;
+                if (e.target.closest('[data-date-key]')) return;
+                closeCalendarBubble();
+            });
+        };
+
+        function getCategoryMeta(catName) {
+            const idx = categories.indexOf(catName);
+            const safeIdx = idx >= 0 ? idx : Math.abs(hashString(catName));
+            return CATEGORY_STYLE_POOL[safeIdx % CATEGORY_STYLE_POOL.length];
+        }
+
+        function hashString(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                hash = ((hash << 5) - hash) + str.charCodeAt(i);
+                hash |= 0;
+            }
+            return hash;
+        }
+
+        function formatDateKey(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function loadFromStorage() {
+            try {
+                const rawCats = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+                if (rawCats) {
+                    const parsed = JSON.parse(rawCats);
+                    if (Array.isArray(parsed) && parsed.length > 0) categories = parsed;
+                }
+
+                const rawExpenses = localStorage.getItem(STORAGE_KEYS.EXPENSES);
+                if (rawExpenses) {
+                    expenses = JSON.parse(rawExpenses).map(item => {
+                        if (!item.fullDate) {
+                            item.fullDate = formatDateKey(new Date(item.id || Date.now()));
+                        }
+                        if (!categories.includes(item.category)) {
+                            categories.push(item.category);
+                        }
+                        return item;
+                    });
+                }
+
+                const rawProfile = localStorage.getItem(STORAGE_KEYS.PROFILE);
+                if (rawProfile) userProfile = { ...userProfile, ...JSON.parse(rawProfile) };
+
+                const rawHistory = localStorage.getItem(STORAGE_KEYS.BG_HISTORY);
+                if (rawHistory) uploadedBgHistory = JSON.parse(rawHistory);
+
+                const rawRecentColors = localStorage.getItem(STORAGE_KEYS.RECENT_COLORS);
+                if (rawRecentColors) recentSpectrumColors = JSON.parse(rawRecentColors);
+
+                const rawTheme = localStorage.getItem(STORAGE_KEYS.THEME);
+                if (rawTheme) {
+                    currentTheme = { ...currentTheme, ...JSON.parse(rawTheme) };
+                }
+
+                if (currentTheme.customBgImage) {
+                    applyCustomBgImage(currentTheme.customBgImage, false);
+                } else if (currentTheme.presetKey && PHOTO_PRESETS[currentTheme.presetKey]) {
+                    applyPresetPhotoTheme(currentTheme.presetKey, false);
+                } else {
+                    applyTheme(currentTheme.color || '#FFFFFF', currentTheme.name || '클린 화이트', false);
+                }
+                renderUploadedBgHistory();
+                renderRecentSpectrumColors();
+                syncCategorySelectOptions();
+            } catch (e) {
+                console.error('로컬 스토리지 로드 오류:', e);
+            }
+        }
+
+        function saveExpensesToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.EXPENSES, JSON.stringify(expenses));
+            } catch (e) {
+                showToast('저장 공간이 부족합니다.', '⚠️');
+            }
+        }
+
+        function saveCategoriesToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(categories));
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function saveBgHistoryToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.BG_HISTORY, JSON.stringify(uploadedBgHistory));
+            } catch (e) {
+                if (uploadedBgHistory.length > 1) {
+                    uploadedBgHistory.pop();
+                    saveBgHistoryToStorage();
+                }
+            }
+        }
+
+        function saveRecentColorsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.RECENT_COLORS, JSON.stringify(recentSpectrumColors));
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function switchTab(tabName) {
+            closeCalendarBubble();
+            const tabs = ['home', 'theme', 'my'];
+            tabs.forEach(t => {
+                const panel = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`nav-${t}`);
+                if (!panel || !btn) return;
+                if (t === tabName) {
+                    panel.classList.remove('hidden');
+                    btn.classList.add('bg-white', 'text-primary-600', 'shadow-xs');
+                    btn.classList.remove('text-slate-500');
+                } else {
+                    panel.classList.add('hidden');
+                    btn.classList.remove('bg-white', 'text-primary-600', 'shadow-xs');
+                    btn.classList.add('text-slate-500');
+                }
+            });
+
+            if (tabName === 'home') {
+                updateCharts(calculateMetrics());
+                renderCalendarAndComparison();
+            }
+        }
+
+        function setRating(rating) {
+            document.getElementById('item-rating').value = rating;
+            const labels = {
+                1: '1점 · 완전 후회해요 ㅠㅠ',
+                2: '2점 · 조금 아까워요',
+                3: '3점 · 무난한 소비였어요',
+                4: '4점 · 만족스러워요!',
+                5: '5점 · 대만족! 돈 안 아까워요'
+            };
+            document.getElementById('rating-label').textContent = labels[rating];
+
+            const buttons = document.querySelectorAll('#star-selector .star-btn');
+            buttons.forEach(btn => {
+                const starVal = Number(btn.getAttribute('data-star'));
+                btn.style.opacity = starVal <= rating ? '1' : '0.28';
+                btn.style.filter = starVal <= rating ? 'none' : 'grayscale(100%)';
+            });
+        }
+
+        function syncCategorySelectOptions() {
+            const selectEl = document.getElementById('item-category');
+            if (!selectEl) return;
+            const prevVal = selectEl.value;
+            selectEl.innerHTML = categories.map(cat => {
+                const meta = getCategoryMeta(cat);
+                return `<option value="${escapeHtml(cat)}">${meta.icon} ${escapeHtml(cat)}</option>`;
+            }).join('');
+            if (categories.includes(prevVal)) {
+                selectEl.value = prevVal;
+            }
+        }
+
+        function toggleAddCategoryBox(forceState) {
+            const box = document.getElementById('new-category-box');
+            const input = document.getElementById('new-category-input');
+            if (!box) return;
+            const shouldShow = typeof forceState === 'boolean' ? forceState : box.classList.contains('hidden');
+            if (shouldShow) {
+                box.classList.remove('hidden');
+                if (input) {
+                    input.value = '';
+                    input.focus();
+                }
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        function addNewCategory() {
+            const input = document.getElementById('new-category-input');
+            if (!input) return;
+            const name = input.value.trim();
+            if (!name) {
+                showToast('새 분야 이름을 입력해 주세요!', '⚠️');
+                return;
+            }
+            if (categories.includes(name)) {
+                showToast('이미 등록된 분야입니다.', '⚠️');
+                return;
+            }
+
+            categories.push(name);
+            saveCategoriesToStorage();
+            syncCategorySelectOptions();
+
+            const selectEl = document.getElementById('item-category');
+            if (selectEl) selectEl.value = name;
+
+            if (categories.length >= 7) {
+                currentFilter = 'ALL';
+                currentCategorySlidePage = Math.ceil(categories.length / 6) - 1;
+            }
+
+            toggleAddCategoryBox(false);
+            renderAll();
+            showToast(`'${name}' 분야가 추가되었습니다!`, '✨');
+        }
+
+        function handleAddExpense(event) {
+            event.preventDefault();
+            const nameInput = document.getElementById('item-name');
+            const amountInput = document.getElementById('item-amount');
+            const categoryInput = document.getElementById('item-category');
+            const ratingInput = document.getElementById('item-rating');
+
+            const name = nameInput.value.trim();
+            const amount = Number(amountInput.value);
+            const category = categoryInput.value;
+            const rating = Number(ratingInput.value);
+
+            if (!name || isNaN(amount) || amount <= 0) {
+                showToast('항목명과 올바른 금액을 입력해 주세요.', '⚠️');
+                return;
+            }
+
+            const now = new Date();
+            const dateStr = `${now.getMonth() + 1}/${now.getDate()}`;
+            const fullDate = formatDateKey(now);
+
+            expenses.unshift({
+                id: Date.now(),
+                name,
+                amount,
+                category,
+                rating,
+                date: dateStr,
+                fullDate
+            });
+
+            saveExpensesToStorage();
+            nameInput.value = '';
+            amountInput.value = '';
+            setRating(5);
+
+            renderAll();
+            showToast(`'${name}' (${amount.toLocaleString()}원) 기록 완료!`, '✅');
+        }
+
+        function deleteExpense(id) {
+            expenses = expenses.filter(item => item.id !== id);
+            saveExpensesToStorage();
+            closeCalendarBubble();
+            renderAll();
+            showToast('소비 항목이 삭제되었습니다.', '🗑️');
+        }
+
+        function setFilter(category) {
+            currentFilter = category;
+            currentCategorySlidePage = 0;
+            renderCategoryFilters();
+            renderExpenseList();
+        }
+
+        function changeCategorySlide(delta) {
+            const totalPages = Math.max(1, Math.ceil(categories.length / 6));
+            currentCategorySlidePage = Math.max(0, Math.min(totalPages - 1, currentCategorySlidePage + delta));
+            renderExpenseList();
+        }
+
+        function goToCategorySlide(pageIdx) {
+            currentCategorySlidePage = pageIdx;
+            renderExpenseList();
+        }
+
+        function initSlideTouchSwipe() {
+            const viewport = document.getElementById('expense-list-viewport');
+            if (!viewport) return;
+            let startX = 0;
+            viewport.addEventListener('touchstart', (e) => {
+                startX = e.touches[0].clientX;
+            }, { passive: true });
+            viewport.addEventListener('touchend', (e) => {
+                if (currentFilter !== 'ALL' || categories.length < 7) return;
+                const diffX = e.changedTouches[0].clientX - startX;
+                if (Math.abs(diffX) > 45) {
+                    changeCategorySlide(diffX < 0 ? 1 : -1);
+                }
+            }, { passive: true });
+        }
+
+        function loadSampleData() {
+            const now = new Date();
+            const currY = now.getFullYear();
+            const currM = now.getMonth();
+            const prevDate = new Date(currY, currM - 1, 1);
+            const prevY = prevDate.getFullYear();
+            const prevM = prevDate.getMonth();
+
+            const makeDate = (y, m, d) => {
+                const maxDay = new Date(y, m + 1, 0).getDate();
+                const safeD = Math.min(d, maxDay);
+                return {
+                    date: `${m + 1}/${safeD}`,
+                    fullDate: `${y}-${String(m + 1).padStart(2, '0')}-${String(safeD).padStart(2, '0')}`
+                };
+            };
+
+            const d1 = makeDate(currY, currM, Math.max(1, now.getDate() - 4));
+            const d2 = makeDate(currY, currM, Math.max(1, now.getDate() - 3));
+            const d3 = makeDate(currY, currM, Math.max(1, now.getDate() - 2));
+            const d4 = makeDate(currY, currM, Math.max(1, now.getDate() - 1));
+            const d5 = makeDate(currY, currM, now.getDate());
+            const p1 = makeDate(prevY, prevM, 8);
+            const p2 = makeDate(prevY, prevM, 19);
+
+            const samples = [
+                { id: 101, name: '시험 끝 기념 떡볶이 세트', amount: 11000, category: '식비/간식', rating: 5, ...d1 },
+                { id: 102, name: '충동구매 캐릭터 키링', amount: 8500, category: '문구/잡화', rating: 1, ...d2 },
+                { id: 103, name: '제트스트림 3색 볼펜 리필', amount: 3600, category: '문구/잡화', rating: 5, ...d2 },
+                { id: 104, name: 'PC방 3시간 + 음료수', amount: 6500, category: '취미/여가', rating: 4, ...d3 },
+                { id: 105, name: '편의점 신상 디저트 (노맛)', amount: 4200, category: '식비/간식', rating: 2, ...d4 },
+                { id: 106, name: '시내버스 교통카드 충전', amount: 10000, category: '교통/기타', rating: 4, ...d4 },
+                { id: 107, name: '친구 생일 선물 공동구매', amount: 12000, category: '취미/여가', rating: 5, ...d5 },
+                { id: 108, name: '지난달 참고서 & 문제집', amount: 24000, category: '문구/잡화', rating: 5, ...p1 },
+                { id: 109, name: '지난달 주말 영화 관람', amount: 15000, category: '취미/여가', rating: 4, ...p2 }
+            ];
+            expenses = samples;
+            saveExpensesToStorage();
+            calYear = currY;
+            calMonth = currM;
+            closeCalendarBubble();
+            renderAll();
+            showToast('이번 달 & 지난달 예시 소비 데이터 9건이 입력되었습니다!', '✨');
+        }
+
+        function changeCalendarMonth(delta) {
+            calMonth += delta;
+            if (calMonth < 0) {
+                calMonth = 11;
+                calYear -= 1;
+            } else if (calMonth > 11) {
+                calMonth = 0;
+                calYear += 1;
+            }
+            closeCalendarBubble();
+            renderCalendarAndComparison();
+        }
+
+        function resetCalendarToToday() {
+            const now = new Date();
+            calYear = now.getFullYear();
+            calMonth = now.getMonth();
+            closeCalendarBubble();
+            renderCalendarAndComparison();
+        }
+
+        function openCalendarBubble(fullDateStr, btnEl) {
+            selectedFullDate = fullDateStr;
+
+            const bubble = document.getElementById('imessage-bubble');
+            const cardContainer = document.getElementById('calendar-card-container');
+            const titleEl = document.getElementById('bubble-date-title');
+            const itemsEl = document.getElementById('bubble-expense-items');
+            if (!bubble || !cardContainer || !titleEl || !itemsEl) return;
+
+            clearTimeout(bubbleAutoCloseTimer);
+
+            const dayItems = expenses.filter(e => e.fullDate === fullDateStr);
+            const [, m, d] = fullDateStr.split('-');
+            const dayTotal = dayItems.reduce((sum, item) => sum + item.amount, 0);
+
+            titleEl.textContent = `${Number(m)}월 ${Number(d)}일 · ${dayItems.length}건 (${dayTotal.toLocaleString()}원)`;
+
+            if (dayItems.length === 0) {
+                itemsEl.innerHTML = `<p class="text-white/95 py-1">기록된 소비 내역이 없어요.</p>`;
+            } else {
+                itemsEl.innerHTML = dayItems.map(item => {
+                    const stars = '★'.repeat(item.rating) + '☆'.repeat(5 - item.rating);
+                    const meta = getCategoryMeta(item.category);
+                    return `
+                        <div class="flex items-center justify-between gap-2 p-2 rounded-2xl" style="background-color: rgba(255, 255, 255, 0.18);">
+                            <div class="min-w-0">
+                                <div class="font-bold text-white truncate">${meta.icon} ${escapeHtml(item.name)}</div>
+                                <div class="text-[10px] text-white/90 mt-0.5">${escapeHtml(item.category)} · ${stars}</div>
+                            </div>
+                            <span class="font-extrabold text-white shrink-0">${item.amount.toLocaleString()}원</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 말풍선을 먼저 표시해 크기를 측정한 뒤 선택한 날짜 칸 바로 우측 옆 좌표 계산
+            bubble.classList.remove('hidden');
+
+            const targetBtn = btnEl || cardContainer.querySelector(`[data-date-key="${fullDateStr}"]`);
+            if (targetBtn) {
+                const cardRect = cardContainer.getBoundingClientRect();
+                const btnRect = targetBtn.getBoundingClientRect();
+                const bubbleHeight = bubble.offsetHeight || 120;
+
+                // 달력 카드 기준 선택한 날짜 칸 바로 우측 옆 위치
+                const leftPos = (btnRect.right - cardRect.left) + 8;
+                const topPos = Math.max(12, (btnRect.top - cardRect.top) + (btnRect.height / 2) - (bubbleHeight / 2));
+
+                bubble.style.left = `${leftPos}px`;
+                bubble.style.top = `${topPos}px`;
+            }
+
+            // 선택 표시만 클래스로 토글 (DOM 재생성으로 인한 참조 끊김 방지)
+            cardContainer.querySelectorAll('[data-date-key]').forEach(el => {
+                if (el.getAttribute('data-date-key') === fullDateStr) {
+                    el.classList.add('border-[#007AFF]', 'bg-blue-50/90', 'ring-2', 'ring-blue-200');
+                } else {
+                    el.classList.remove('border-[#007AFF]', 'bg-blue-50/90', 'ring-2', 'ring-blue-200');
+                }
+            });
+
+            bubble.onmouseenter = () => clearTimeout(bubbleAutoCloseTimer);
+            bubble.onmouseleave = () => {
+                bubbleAutoCloseTimer = setTimeout(() => closeCalendarBubble(), 3500);
+            };
+            bubbleAutoCloseTimer = setTimeout(() => closeCalendarBubble(), 5000);
+        }
+
+        function closeCalendarBubble() {
+            clearTimeout(bubbleAutoCloseTimer);
+            selectedFullDate = null;
+            const bubble = document.getElementById('imessage-bubble');
+            if (bubble) bubble.classList.add('hidden');
+            renderCalendarGridOnly();
+        }
+
+        function renderCalendarGridOnly() {
+            const gridEl = document.getElementById('calendar-grid');
+            if (!gridEl) return;
+
+            const firstDay = new Date(calYear, calMonth, 1).getDay();
+            const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+            const todayKey = formatDateKey(new Date());
+
+            let cellsHtml = '';
+            for (let i = 0; i < firstDay; i++) {
+                cellsHtml += `<div class="h-16 sm:h-20 rounded-2xl bg-slate-50/40"></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateKey = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayItems = expenses.filter(e => e.fullDate === dateKey);
+                const dayCount = dayItems.length;
+                const daySum = dayItems.reduce((sum, e) => sum + e.amount, 0);
+                const isToday = dateKey === todayKey;
+                const isSelected = dateKey === selectedFullDate;
+
+                cellsHtml += `
+                    <button type="button" data-date-key="${dateKey}" onclick="openCalendarBubble('${dateKey}', this)"
+                        class="h-16 sm:h-20 p-1.5 sm:p-2 rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer
+                        ${isSelected ? 'border-[#007AFF] bg-blue-50/90 ring-2 ring-blue-200' : isToday ? 'border-indigo-300 bg-indigo-50/50' : 'border-slate-200/70 bg-white/75 hover:bg-slate-50'}">
+                        <div class="flex items-center justify-between w-full">
+                            <span class="text-xs font-extrabold ${isToday ? 'text-primary-600' : 'text-slate-700'}">${day}</span>
+                            ${dayCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-primary-100 text-primary-700">${dayCount}건</span>` : ''}
+                        </div>
+                        <div class="w-full truncate">
+                            ${daySum > 0
+                                ? `<div class="text-[10px] sm:text-[11px] font-extrabold text-slate-900 truncate">${daySum.toLocaleString()}원</div>`
+                                : `<div class="text-[10px] text-slate-300">-</div>`}
+                        </div>
+                    </button>
+                `;
+            }
+            gridEl.innerHTML = cellsHtml;
+        }
+
+        function renderCalendarAndComparison() {
+            const titleEl = document.getElementById('calendar-month-title');
+            if (titleEl) {
+                const monthNamesEn = [
+                    'January', 'February', 'March', 'April', 'May', 'June',
+                    'July', 'August', 'September', 'October', 'November', 'December'
+                ];
+                titleEl.innerHTML = `${calMonth + 1}월 <span class="text-primary-600">${monthNamesEn[calMonth]}</span> <span class="text-sm font-bold text-slate-400 ml-1">${calYear}</span>`;
+            }
+
+            renderCalendarGridOnly();
+
+            const currPrefix = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+            const prevDate = new Date(calYear, calMonth - 1, 1);
+            const prevPrefix = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+            const currMonthItems = expenses.filter(e => (e.fullDate || '').startsWith(currPrefix));
+            const prevMonthItems = expenses.filter(e => (e.fullDate || '').startsWith(prevPrefix));
+
+            const currSum = currMonthItems.reduce((sum, e) => sum + e.amount, 0);
+            const prevSum = prevMonthItems.reduce((sum, e) => sum + e.amount, 0);
+
+            document.getElementById('prev-month-total').textContent = `${prevSum.toLocaleString()}원`;
+            document.getElementById('curr-month-total').textContent = `${currSum.toLocaleString()}원`;
+
+            const badgeEl = document.getElementById('month-diff-badge');
+            const commentEl = document.getElementById('month-comparison-comment');
+            const diff = currSum - prevSum;
+
+            if (prevSum === 0 && currSum === 0) {
+                badgeEl.textContent = '데이터 없음';
+                badgeEl.className = 'px-2.5 py-1 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600';
+                commentEl.textContent = '이번 달과 지난달의 소비 내역을 입력하면 전월 대비 지출 증감을 자동으로 분석해 드립니다.';
+            } else if (prevSum === 0 && currSum > 0) {
+                badgeEl.textContent = `+${currSum.toLocaleString()}원 (신규)`;
+                badgeEl.className = 'px-2.5 py-1 rounded-xl text-xs font-extrabold bg-indigo-100 text-indigo-700';
+                commentEl.textContent = `지난달 기록이 없으며, 이번 달에는 총 ${currSum.toLocaleString()}원을 소비했습니다.`;
+            } else {
+                const pct = ((diff / prevSum) * 100).toFixed(1);
+                if (diff > 0) {
+                    badgeEl.textContent = `▲ ${diff.toLocaleString()}원 (+${pct}%)`;
+                    badgeEl.className = 'px-2.5 py-1 rounded-xl text-xs font-extrabold bg-rose-100 text-rose-700';
+                    commentEl.textContent = `지난달보다 지출이 ${diff.toLocaleString()}원(${pct}%) 늘었습니다. 충동구매 항목이 있는지 점검해 보세요!`;
+                } else if (diff < 0) {
+                    badgeEl.textContent = `▼ ${Math.abs(diff).toLocaleString()}원 (${pct}%)`;
+                    badgeEl.className = 'px-2.5 py-1 rounded-xl text-xs font-extrabold bg-emerald-100 text-emerald-700';
+                    commentEl.textContent = `훌륭해요! 지난달보다 ${Math.abs(diff).toLocaleString()}원(${Math.abs(pct)}%)을 절약하며 알뜰하게 소비하고 있습니다.`;
+                } else {
+                    badgeEl.textContent = '0원 (0.0%)';
+                    badgeEl.className = 'px-2.5 py-1 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-700';
+                    commentEl.textContent = '지난달과 이번 달의 소비 금액이 정확히 동일합니다.';
+                }
+            }
+        }
+
+        function calculateMetrics() {
+            const now = new Date();
+            const thisMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            const monthlyItems = expenses.filter(e => (e.fullDate || '').startsWith(thisMonthPrefix));
+            const monthlyTotal = monthlyItems.reduce((sum, item) => sum + item.amount, 0);
+            const monthlyCount = monthlyItems.length;
+
+            const total = expenses.reduce((sum, item) => sum + item.amount, 0);
+            const count = expenses.length;
+            const avgRating = count > 0
+                ? (expenses.reduce((sum, item) => sum + item.rating, 0) / count)
+                : 0;
+
+            const regretItems = expenses.filter(item => item.rating <= 2);
+            const regretAmount = regretItems.reduce((sum, item) => sum + item.amount, 0);
+            const regretRatio = total > 0 ? ((regretAmount / total) * 100) : 0;
+
+            let bestItem = null;
+            let worstItem = null;
+            if (count > 0) {
+                bestItem = [...expenses].sort((a, b) => (b.rating - a.rating) || (a.amount - b.amount))[0];
+                worstItem = [...expenses].sort((a, b) => (a.rating - b.rating) || (b.amount - a.amount))[0];
+            }
+
+            const catTotals = {};
+            const catRatings = {};
+            const catCounts = {};
+            categories.forEach(c => { catTotals[c] = 0; catRatings[c] = 0; catCounts[c] = 0; });
+
+            expenses.forEach(item => {
+                if (catTotals[item.category] === undefined) {
+                    catTotals[item.category] = 0;
+                    catRatings[item.category] = 0;
+                    catCounts[item.category] = 0;
+                }
+                catTotals[item.category] += item.amount;
+                catRatings[item.category] += item.rating;
+                catCounts[item.category] += 1;
+            });
+
+            const catAvgRatings = {};
+            Object.keys(catTotals).forEach(c => {
+                catAvgRatings[c] = catCounts[c] > 0 ? Number((catRatings[c] / catCounts[c]).toFixed(2)) : 0;
+            });
+
+            let grade = 'S등급';
+            let gradeClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+            let gradeBarColor = 'bg-emerald-500';
+            let gradeComment = '완벽에 가까운 합리적 소비 습관을 가지고 있어요! 쓰는 돈마다 높은 만족도를 이끌어내고 있습니다.';
+
+            if (count === 0) {
+                gradeComment = '소비 내역을 기록하면 후회 지수 비율에 따라 S ~ D등급까지 소비 건전성을 진단해 드립니다.';
+            } else if (regretRatio === 0) {
+                grade = 'S등급';
+            } else if (regretRatio <= 15) {
+                grade = 'A등급';
+                gradeClass = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                gradeBarColor = 'bg-indigo-500';
+                gradeComment = '매우 우수한 소비 습관입니다! 가끔 아쉬운 지출이 있지만 전반적으로 계획적인 소비를 하고 있어요.';
+            } else if (regretRatio <= 30) {
+                grade = 'B등급';
+                gradeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+                gradeBarColor = 'bg-amber-500';
+                gradeComment = '양호한 편이지만 충동구매 비율이 조금씩 늘고 있어요. 결제 전 5초만 더 고민해 볼까요?';
+            } else if (regretRatio <= 50) {
+                grade = 'C등급';
+                gradeClass = 'bg-orange-50 text-orange-700 border-orange-200';
+                gradeBarColor = 'bg-orange-500';
+                gradeComment = '주의가 필요해요! 지출의 30% 이상이 낮은 만족도로 이어졌습니다. 후회 소비 분야를 꼭 확인하세요.';
+            } else {
+                grade = 'D등급';
+                gradeClass = 'bg-rose-50 text-rose-700 border-rose-200';
+                gradeBarColor = 'bg-rose-500';
+                gradeComment = '위험 신호! 지출의 절반 이상이 후회로 남았어요. 당분간 꼭 필요한 필수 항목만 소비하는 챌린지를 추천합니다.';
+            }
+
+            let persona = {
+                icon: '🌱',
+                title: '새싹 기록가',
+                tag: '분석 대기중',
+                desc: '소비 내역을 입력하거나 상단의 [✨ 예시 채우기] 버튼을 누르면 별점과 지출 패턴을 분석해 맞춤 충고를 드려요!'
+            };
+
+            if (count > 0) {
+                let topCat = categories[0] || '식비/간식';
+                let maxCatVal = -1;
+                Object.entries(catTotals).forEach(([cat, val]) => {
+                    if (val > maxCatVal) {
+                        maxCatVal = val;
+                        topCat = cat;
+                    }
+                });
+
+                if (regretRatio >= 35) {
+                    persona = {
+                        icon: '🎢',
+                        title: '감정적 충동구매 롤러코스터',
+                        tag: '충동구매 주의',
+                        desc: `전체 지출 중 후회 소비 비율이 ${regretRatio.toFixed(1)}%로 높은 편이에요! 특히 '${worstItem.name}' 같은 충동 지출을 줄이면 용돈을 훨씬 아낄 수 있어요.`
+                    };
+                } else if (avgRating >= 4.2 && regretRatio <= 10) {
+                    persona = {
+                        icon: '👑',
+                        title: '가성비 황금손 마스터',
+                        tag: '최고의 가치소비',
+                        desc: `평균 별점 ${avgRating.toFixed(1)}점! 적은 금액으로도 최고의 행복을 뽑아내는 진정한 스마트 컨슈머입니다. 특히 '${topCat}' 분야에서 만족도가 빛나네요!`
+                    };
+                } else if (topCat === '식비/간식' && (catTotals['식비/간식'] / total) >= 0.45) {
+                    persona = {
+                        icon: '🍔',
+                        title: '행복한 미식 탐험가',
+                        tag: '식비 집중형',
+                        desc: `전체 용돈의 ${((catTotals['식비/간식'] / total) * 100).toFixed(0)}%를 맛있는 음식과 간식에 투자하는 미식가예요! 친구들과 나누는 간식에서 큰 행복을 느끼는 타입입니다.`
+                    };
+                } else if (topCat === '문구/잡화' && (catTotals['문구/잡화'] / total) >= 0.4) {
+                    persona = {
+                        icon: '✏️',
+                        title: '학구열 뿜뿜 문구 컬렉터',
+                        tag: '학용품 투자형',
+                        desc: `학용품과 문구류에 아낌없이 투자하는 성실파! 좋은 필기구와 정리 도구가 공부 효율과 만족도를 함께 높여주고 있어요.`
+                    };
+                } else {
+                    persona = {
+                        icon: '⚖️',
+                        title: '균형 잡힌 스마트 밸런서',
+                        tag: '균형 소비형',
+                        desc: `특정 분야에 치우치지 않고 '${topCat}' 등을 중심으로 고르게 소비하며 평균 ${avgRating.toFixed(1)}점의 안정적인 만족도를 유지하고 있습니다!`
+                    };
+                }
+            }
+
+            return {
+                monthlyTotal,
+                monthlyCount,
+                total,
+                count,
+                avgRating,
+                regretAmount,
+                regretRatio,
+                bestItem,
+                worstItem,
+                catTotals,
+                catAvgRatings,
+                grade,
+                gradeClass,
+                gradeBarColor,
+                gradeComment,
+                persona
+            };
+        }
+
+        function renderAll() {
+            syncCategorySelectOptions();
+            const metrics = calculateMetrics();
+
+            const nowMonth = new Date().getMonth() + 1;
+            const totalLabelEl = document.getElementById('metric-total-label');
+            if (totalLabelEl) totalLabelEl.textContent = `${nowMonth}월 한 달 지출 금액`;
+
+            document.getElementById('metric-total').textContent = `${metrics.monthlyTotal.toLocaleString()}원`;
+            document.getElementById('metric-count').textContent = `${nowMonth}월 ${metrics.monthlyCount}건`;
+
+            document.getElementById('metric-avg-rating').textContent = metrics.avgRating.toFixed(1);
+            const fullStars = Math.round(metrics.avgRating);
+            document.getElementById('metric-stars-visual').textContent = '★'.repeat(fullStars) + '☆'.repeat(5 - fullStars);
+
+            document.getElementById('metric-regret').textContent = `${metrics.regretRatio.toFixed(1)}%`;
+            document.getElementById('metric-regret-amount').textContent = `후회 지출 ${metrics.regretAmount.toLocaleString()}원`;
+
+            const homeGradePill = document.getElementById('home-grade-pill');
+            homeGradePill.textContent = metrics.grade;
+            homeGradePill.className = `px-2 py-0.5 rounded-lg text-[11px] font-extrabold border ${metrics.gradeClass}`;
+
+            if (metrics.bestItem) {
+                document.getElementById('best-item-name').textContent = metrics.bestItem.name;
+                document.getElementById('best-item-detail').textContent = `${metrics.bestItem.amount.toLocaleString()}원 · ★${metrics.bestItem.rating} (${metrics.bestItem.category})`;
+            } else {
+                document.getElementById('best-item-name').textContent = '아직 기록이 없어요';
+                document.getElementById('best-item-detail').textContent = '만족도가 가장 높은 항목';
+            }
+
+            if (metrics.worstItem) {
+                document.getElementById('worst-item-name').textContent = metrics.worstItem.name;
+                document.getElementById('worst-item-detail').textContent = `${metrics.worstItem.amount.toLocaleString()}원 · ★${metrics.worstItem.rating} (${metrics.worstItem.category})`;
+            } else {
+                document.getElementById('worst-item-name').textContent = '아직 기록이 없어요';
+                document.getElementById('worst-item-detail').textContent = '별점이 가장 낮은 항목';
+            }
+
+            document.getElementById('home-ai-badge').textContent = `${metrics.persona.icon} ${metrics.persona.title}`;
+            document.getElementById('home-coach-tag').textContent = metrics.persona.tag;
+            document.getElementById('home-ai-advice').textContent = metrics.persona.desc;
+
+            document.getElementById('ai-persona-icon').textContent = metrics.persona.icon;
+            document.getElementById('ai-persona-title').textContent = metrics.persona.title;
+            document.getElementById('ai-persona-desc').textContent = metrics.persona.desc;
+
+            const myGradeBadge = document.getElementById('regret-grade-badge');
+            myGradeBadge.textContent = metrics.grade;
+            myGradeBadge.className = `px-4 py-2 rounded-2xl font-extrabold text-base border ${metrics.gradeClass}`;
+
+            document.getElementById('my-regret-percent').textContent = `${metrics.regretRatio.toFixed(1)}%`;
+            const bar = document.getElementById('my-regret-bar');
+            bar.style.width = `${Math.min(metrics.regretRatio, 100)}%`;
+            bar.className = `h-full transition-all duration-500 rounded-full ${metrics.gradeBarColor}`;
+            document.getElementById('regret-grade-comment').textContent = metrics.gradeComment;
+
+            renderProfileUI();
+            renderCategoryFilters();
+            renderExpenseList();
+            updateCharts(metrics);
+            renderCalendarAndComparison();
+        }
+
+        function renderCategoryFilters() {
+            const container = document.getElementById('category-filters');
+            const filterItems = ['ALL', ...categories];
+            const buttonsHtml = filterItems.map(cat => {
+                const isActive = currentFilter === cat;
+                const label = cat === 'ALL' ? '전체' : `${getCategoryMeta(cat).icon} ${escapeHtml(cat)}`;
+                return `
+                    <button type="button" onclick="setFilter('${escapeHtml(cat)}')"
+                        class="px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                            isActive
+                                ? 'bg-slate-900 text-white shadow-2xs'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }">
+                        ${label}
+                    </button>
+                `;
+            }).join('');
+
+            const addBtnHtml = `
+                <button type="button" onclick="toggleAddCategoryBox()"
+                    class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100">
+                    + 추가
+                </button>
+            `;
+
+            container.innerHTML = buttonsHtml + addBtnHtml;
+        }
+
+        function renderExpenseList() {
+            const listEl = document.getElementById('expense-list');
+            const sliderControls = document.getElementById('category-slider-controls');
+            const slideIndicator = document.getElementById('cat-slide-indicator');
+            const slideDots = document.getElementById('cat-slide-dots');
+            const prevBtn = document.getElementById('cat-slide-prev');
+            const nextBtn = document.getElementById('cat-slide-next');
+
+            if (expenses.length === 0) {
+                if (sliderControls) sliderControls.classList.add('hidden');
+                listEl.className = 'block';
+                listEl.innerHTML = `
+                    <div class="text-center py-12 px-4 rounded-2xl bg-slate-50/70 border border-dashed border-slate-200">
+                        <div class="text-3xl mb-2">🧾</div>
+                        <p class="text-sm font-semibold text-slate-600">아직 기록된 소비 내역이 없습니다.</p>
+                        <p class="text-xs text-slate-400 mt-1">위 입력창에 소비 내역을 적거나 우측 상단 [✨ 예시 채우기]를 눌러보세요!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let targetCategories = currentFilter === 'ALL'
+                ? [...categories]
+                : [currentFilter];
+
+            if (currentFilter === 'ALL' && categories.length >= 7) {
+                const pageSize = 6;
+                const totalPages = Math.ceil(categories.length / pageSize);
+                if (currentCategorySlidePage >= totalPages) currentCategorySlidePage = totalPages - 1;
+                if (currentCategorySlidePage < 0) currentCategorySlidePage = 0;
+
+                const startIdx = currentCategorySlidePage * pageSize;
+                targetCategories = categories.slice(startIdx, startIdx + pageSize);
+
+                if (sliderControls) {
+                    sliderControls.classList.remove('hidden');
+                    if (slideIndicator) slideIndicator.textContent = `${currentCategorySlidePage + 1} / ${totalPages} 창`;
+                    if (prevBtn) prevBtn.disabled = currentCategorySlidePage === 0;
+                    if (nextBtn) nextBtn.disabled = currentCategorySlidePage === totalPages - 1;
+                    if (slideDots) {
+                        slideDots.innerHTML = Array.from({ length: totalPages }, (_, idx) => `
+                            <button type="button" onclick="goToCategorySlide(${idx})"
+                                class="w-2 h-2 rounded-full transition-all cursor-pointer ${idx === currentCategorySlidePage ? 'bg-primary-600 w-4' : 'bg-slate-300'}"></button>
+                        `).join('');
+                    }
+                }
+            } else if (sliderControls) {
+                sliderControls.classList.add('hidden');
+            }
+
+            listEl.className = targetCategories.length === 1
+                ? 'grid grid-cols-1 gap-4'
+                : 'grid grid-cols-1 md:grid-cols-2 gap-4';
+
+            listEl.innerHTML = targetCategories.map(cat => {
+                const meta = getCategoryMeta(cat);
+                const catItems = expenses.filter(item => item.category === cat);
+                const catSum = catItems.reduce((sum, item) => sum + item.amount, 0);
+
+                const itemsInnerHtml = catItems.length === 0
+                    ? `<div class="text-center py-6 text-xs text-slate-400 bg-white/60 rounded-xl border border-dashed border-slate-200">이 분야의 소비 내역이 없습니다</div>`
+                    : catItems.map(item => {
+                        const isRegret = item.rating <= 2;
+                        const starsText = '★'.repeat(item.rating) + '☆'.repeat(5 - item.rating);
+
+                        return `
+                            <div class="group flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all ${
+                                isRegret
+                                    ? 'bg-rose-50/70 border-rose-200/80'
+                                    : 'bg-white border-slate-200/70 hover:border-primary-200'
+                            }">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-bold text-slate-900 text-xs sm:text-sm truncate">${escapeHtml(item.name)}</span>
+                                        ${isRegret ? '<span class="px-1.5 py-0.2 rounded-md text-[10px] font-extrabold bg-rose-100 text-rose-700">후회</span>' : ''}
+                                    </div>
+                                    <div class="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500">
+                                        <span class="text-amber-500 font-bold tracking-tight">${starsText}</span>
+                                        <span>·</span>
+                                        <span>${item.date}</span>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="font-extrabold text-xs sm:text-sm ${isRegret ? 'text-rose-600' : 'text-slate-900'}">
+                                        ${item.amount.toLocaleString()}원
+                                    </span>
+                                    <button type="button" onclick="deleteExpense(${item.id})" title="항목 삭제"
+                                        class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors cursor-pointer text-xs">
+                                        ✕
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+
+                return `
+                    <div class="rounded-2xl p-4 bg-slate-50/80 border ${meta.border} flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-200/70">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-1 rounded-xl text-xs font-extrabold ${meta.badgeBg} ${meta.badgeText}">
+                                        ${meta.icon} ${escapeHtml(cat)}
+                                    </span>
+                                    <span class="text-xs font-semibold text-slate-400">${catItems.length}건</span>
+                                </div>
+                                <span class="text-sm font-extrabold text-slate-900">${catSum.toLocaleString()}원</span>
+                            </div>
+                            <div class="space-y-2 max-h-64 overflow-y-auto pr-0.5">
+                                ${itemsInnerHtml}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateCharts(metrics) {
+            const donutCtx = document.getElementById('categoryDonutChart');
+            const barCtx = document.getElementById('satisfactionBarChart');
+            if (!donutCtx || !barCtx) return;
+
+            const labels = [...categories];
+            const totalsData = labels.map(c => metrics.catTotals[c] || 0);
+            const ratingsData = labels.map(c => metrics.catAvgRatings[c] || 0);
+            const colors = labels.map(c => getCategoryMeta(c).chartColor);
+
+            if (donutChartInstance) donutChartInstance.destroy();
+            if (barChartInstance) barChartInstance.destroy();
+
+            const hasData = metrics.count > 0;
+
+            donutChartInstance = new Chart(donutCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: hasData ? labels : ['데이터 없음'],
+                    datasets: [{
+                        data: hasData ? totalsData : [1],
+                        backgroundColor: hasData ? colors : ['#E2E8F0'],
+                        borderWidth: 2,
+                        borderColor: '#FFFFFF'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '64%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { usePointStyle: true, padding: 14, font: { family: 'Pretendard', size: 11, weight: '600' } }
+                        },
+                        tooltip: {
+                            enabled: hasData,
+                            callbacks: {
+                                label: ctx => ` ${ctx.label}: ${Number(ctx.raw).toLocaleString()}원`
+                            }
+                        }
+                    }
+                }
+            });
+
+            barChartInstance = new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '평균 별점 (5점 만점)',
+                        data: ratingsData,
+                        backgroundColor: colors,
+                        borderRadius: 10,
+                        maxBarThickness: 38
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 5,
+                            ticks: { stepSize: 1, font: { family: 'Pretendard', size: 11 } },
+                            grid: { color: '#F1F5F9' }
+                        },
+                        x: {
+                            ticks: { font: { family: 'Pretendard', size: 11, weight: '600' } },
+                            grid: { display: false }
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => ` 평균 만족도: ★ ${ctx.raw}점`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function initColorSpectrumWheel() {
+            const canvas = document.getElementById('color-spectrum-wheel');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const radius = canvas.width / 2;
+
+            for (let angle = 0; angle < 360; angle += 1) {
+                const startAngle = (angle - 2) * Math.PI / 180;
+                const endAngle = (angle + 2) * Math.PI / 180;
+                ctx.beginPath();
+                ctx.moveTo(radius, radius);
+                ctx.arc(radius, radius, radius, startAngle, endAngle);
+                ctx.closePath();
+
+                const grad = ctx.createRadialGradient(radius, radius, 0, radius, radius, radius);
+                grad.addColorStop(0, '#FFFFFF');
+                grad.addColorStop(1, `hsl(${angle}, 90%, 60%)`);
+                ctx.fillStyle = grad;
+                ctx.fill();
+            }
+
+            const pickAtEvent = (clientX, clientY) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = clientX - rect.left - radius;
+                const y = clientY - rect.top - radius;
+                const dist = Math.min(radius, Math.sqrt(x * x + y * y));
+                let deg = Math.atan2(y, x) * (180 / Math.PI);
+                if (deg < 0) deg += 360;
+
+                selectedHue = Math.round(deg);
+                selectedSat = Math.round((dist / radius) * 85);
+
+                const cursor = document.getElementById('spectrum-picker-cursor');
+                if (cursor) {
+                    const rad = deg * (Math.PI / 180);
+                    const cx = radius + Math.cos(rad) * dist;
+                    const cy = radius + Math.sin(rad) * dist;
+                    cursor.style.left = `${cx}px`;
+                    cursor.style.top = `${cy}px`;
+                }
+                updateSpectrumFromControls();
+            };
+
+            let isDragging = false;
+            canvas.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                pickAtEvent(e.clientX, e.clientY);
+            });
+            window.addEventListener('mousemove', (e) => {
+                if (isDragging) pickAtEvent(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', () => { isDragging = false; });
+
+            canvas.addEventListener('touchstart', (e) => {
+                pickAtEvent(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            canvas.addEventListener('touchmove', (e) => {
+                pickAtEvent(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+
+            updateSpectrumFromControls();
+        }
+
+        function hslToHex(h, s, l) {
+            s /= 100;
+            l /= 100;
+            const k = n => (n + h / 30) % 12;
+            const a = s * Math.min(l, 1 - l);
+            const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+            const toHex = x => Math.round(255 * x).toString(16).padStart(2, '0');
+            return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`.toUpperCase();
+        }
+
+        function updateSpectrumFromControls() {
+            const lightnessEl = document.getElementById('spectrum-lightness');
+            const lightnessValEl = document.getElementById('spectrum-lightness-val');
+            const hexBadge = document.getElementById('spectrum-hex-badge');
+            const cursor = document.getElementById('spectrum-picker-cursor');
+            if (!lightnessEl) return;
+
+            const lVal = Number(lightnessEl.value);
+            if (lightnessValEl) lightnessValEl.textContent = `${lVal}%`;
+
+            const hex = hslToHex(selectedHue, selectedSat, lVal);
+            if (hexBadge) {
+                hexBadge.textContent = hex;
+                hexBadge.style.backgroundColor = hex;
+            }
+            if (cursor) {
+                cursor.style.backgroundColor = hex;
+            }
+        }
+
+        function applySelectedSpectrumColor() {
+            const hexBadge = document.getElementById('spectrum-hex-badge');
+            const hex = hexBadge ? hexBadge.textContent.trim() : '#E0E7FF';
+            recentSpectrumColors = [hex, ...recentSpectrumColors.filter(c => c !== hex)].slice(0, 5);
+            saveRecentColorsToStorage();
+            renderRecentSpectrumColors();
+            applyTheme(hex, `커스텀 스펙트럼 (${hex})`, true);
+        }
+
+        function renderRecentSpectrumColors() {
+            const container = document.getElementById('recent-spectrum-colors');
+            if (!container) return;
+
+            if (recentSpectrumColors.length === 0) {
+                container.innerHTML = `<span class="text-[11px] text-slate-400">아직 없음</span>`;
+                return;
+            }
+
+            container.innerHTML = recentSpectrumColors.map(hex => `
+                <button type="button" onclick="applyTheme('${hex}', '커스텀 스펙트럼 (${hex})', true)" title="${hex} 적용"
+                    class="w-7 h-7 rounded-full border-2 border-white shadow-xs hover:scale-110 transition-transform cursor-pointer"
+                    style="background-color: ${hex};"></button>
+            `).join('');
+        }
+
+        function applyTheme(hexColor, themeName, notify = true) {
+            document.body.style.backgroundImage = hexColor === '#FFFFFF'
+                ? 'radial-gradient(at 15% 15%, rgba(241, 245, 249, 0.9) 0px, transparent 50%), radial-gradient(at 85% 85%, rgba(248, 250, 252, 0.9) 0px, transparent 50%)'
+                : 'none';
+            document.body.style.backgroundSize = '';
+            document.body.style.backgroundPosition = '';
+            document.body.style.backgroundAttachment = 'fixed';
+            document.body.style.backgroundColor = hexColor;
+
+            currentTheme = { color: hexColor, name: themeName, customBgImage: null, presetKey: null };
+            try {
+                localStorage.setItem(STORAGE_KEYS.THEME, JSON.stringify(currentTheme));
+            } catch (e) {
+                console.error(e);
+            }
+
+            const dot = document.getElementById('current-theme-dot');
+            const nameEl = document.getElementById('current-theme-name');
+            const thumb = document.getElementById('custom-bg-thumb');
+            const removeBtn = document.getElementById('remove-custom-bg-btn');
+
+            if (dot) {
+                dot.style.backgroundImage = 'none';
+                dot.style.backgroundColor = hexColor;
+            }
+            if (nameEl) nameEl.textContent = `${themeName} (${hexColor})`;
+            if (thumb) thumb.innerHTML = '🖼️';
+            if (removeBtn) removeBtn.classList.add('hidden');
+
+            document.querySelectorAll('.theme-swatch').forEach(btn => {
+                if (btn.getAttribute('data-theme') === hexColor) {
+                    btn.classList.add('active', 'border-primary-500');
+                } else {
+                    btn.classList.remove('active', 'border-primary-500');
+                }
+            });
+
+            renderUploadedBgHistory();
+            if (notify) showToast(`'${themeName}' 테마가 적용되었습니다!`, '🎨');
+        }
+
+        function applyPresetPhotoTheme(presetKey, notify = true) {
+            const preset = PHOTO_PRESETS[presetKey];
+            if (!preset) return;
+
+            document.body.style.backgroundColor = preset.bgColor;
+            document.body.style.backgroundImage = preset.bgImage;
+            document.body.style.backgroundSize = 'cover';
+            document.body.style.backgroundPosition = 'center center';
+            document.body.style.backgroundAttachment = 'fixed';
+
+            currentTheme = { color: preset.bgColor, name: preset.name, customBgImage: null, presetKey };
+            try {
+                localStorage.setItem(STORAGE_KEYS.THEME, JSON.stringify(currentTheme));
+            } catch (e) {
+                console.error(e);
+            }
+
+            const dot = document.getElementById('current-theme-dot');
+            const nameEl = document.getElementById('current-theme-name');
+            const thumb = document.getElementById('custom-bg-thumb');
+            const removeBtn = document.getElementById('remove-custom-bg-btn');
+
+            if (dot) {
+                dot.style.backgroundColor = preset.bgColor;
+                dot.style.backgroundImage = preset.bgImage;
+            }
+            if (nameEl) nameEl.textContent = preset.name;
+            if (thumb) thumb.innerHTML = '🖼️';
+            if (removeBtn) removeBtn.classList.add('hidden');
+
+            document.querySelectorAll('.theme-swatch').forEach(btn => {
+                if (btn.getAttribute('data-photo-preset') === presetKey) {
+                    btn.classList.add('active', 'border-primary-500');
+                } else {
+                    btn.classList.remove('active', 'border-primary-500');
+                }
+            });
+
+            renderUploadedBgHistory();
+            if (notify) showToast(`'${preset.name}' 배경 테마가 적용되었습니다!`, '🖼️');
+        }
+
+        function handleCustomBgUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 1280;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxSize || h > maxSize) {
+                        if (w > h) {
+                            h = Math.round((h * maxSize) / w);
+                            w = maxSize;
+                        } else {
+                            w = Math.round((w * maxSize) / h);
+                            h = maxSize;
+                        }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+                    uploadedBgHistory = [
+                        { id: Date.now(), dataUrl: compressedDataUrl },
+                        ...uploadedBgHistory.filter(item => item.dataUrl !== compressedDataUrl)
+                    ].slice(0, 8);
+                    saveBgHistoryToStorage();
+
+                    applyCustomBgImage(compressedDataUrl, true);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function applyCustomBgImage(dataUrl, notify = true) {
+            document.body.style.backgroundImage = `url(${dataUrl})`;
+            document.body.style.backgroundSize = 'cover';
+            document.body.style.backgroundPosition = 'center center';
+            document.body.style.backgroundAttachment = 'fixed';
+            document.body.style.backgroundColor = '#FFFFFF';
+
+            currentTheme = { color: '#FFFFFF', name: '내 사진 배경', customBgImage: dataUrl, presetKey: null };
+            try {
+                localStorage.setItem(STORAGE_KEYS.THEME, JSON.stringify(currentTheme));
+            } catch (err) {
+                showToast('사진 용량이 커서 일부 환경에서는 저장이 제한될 수 있습니다.', '⚠️');
+            }
+
+            const dot = document.getElementById('current-theme-dot');
+            const nameEl = document.getElementById('current-theme-name');
+            const thumb = document.getElementById('custom-bg-thumb');
+            const removeBtn = document.getElementById('remove-custom-bg-btn');
+
+            if (dot) {
+                dot.style.backgroundImage = `url(${dataUrl})`;
+                dot.style.backgroundColor = 'transparent';
+            }
+            if (nameEl) nameEl.textContent = '내 사진 커스텀 배경 (사용자 업로드)';
+            if (thumb) thumb.innerHTML = `<img src="${dataUrl}" alt="배경 미리보기" class="w-full h-full object-cover">`;
+            if (removeBtn) removeBtn.classList.remove('hidden');
+
+            document.querySelectorAll('.theme-swatch').forEach(btn => {
+                btn.classList.remove('active', 'border-primary-500');
+            });
+
+            renderUploadedBgHistory();
+            if (notify) showToast('내 사진이 배경 테마로 적용되었습니다!', '🖼️');
+        }
+
+        function deleteUploadedBgItem(id, event) {
+            event.stopPropagation();
+            const target = uploadedBgHistory.find(item => item.id === id);
+            uploadedBgHistory = uploadedBgHistory.filter(item => item.id !== id);
+            saveBgHistoryToStorage();
+            if (target && currentTheme.customBgImage === target.dataUrl) {
+                applyTheme('#FFFFFF', '클린 화이트', false);
+            } else {
+                renderUploadedBgHistory();
+            }
+            showToast('사진 내역에서 삭제되었습니다.', '🗑️');
+        }
+
+        function renderUploadedBgHistory() {
+            const wrapper = document.getElementById('uploaded-bg-history-wrapper');
+            const listEl = document.getElementById('uploaded-bg-history-list');
+            const countEl = document.getElementById('uploaded-bg-count');
+            if (!wrapper || !listEl) return;
+
+            if (uploadedBgHistory.length === 0) {
+                wrapper.classList.add('hidden');
+                return;
+            }
+
+            wrapper.classList.remove('hidden');
+            if (countEl) countEl.textContent = `${uploadedBgHistory.length}장`;
+
+            listEl.innerHTML = uploadedBgHistory.map(item => {
+                const isSelected = currentTheme.customBgImage === item.dataUrl;
+                return `
+                    <div onclick="applyCustomBgImage('${item.dataUrl}', true)"
+                        class="group relative h-16 rounded-2xl overflow-hidden border-2 cursor-pointer transition-all ${
+                            isSelected ? 'border-primary-600 ring-2 ring-primary-200' : 'border-white hover:border-primary-300'
+                        }">
+                        <img src="${item.dataUrl}" alt="업로드 배경" class="w-full h-full object-cover">
+                        <button type="button" onclick="deleteUploadedBgItem(${item.id}, event)" title="내역에서 삭제"
+                            class="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/70 text-white text-[10px] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer">
+                            ✕
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectEmojiAvatar(emoji) {
+            userProfile.avatarType = 'emoji';
+            userProfile.avatarValue = emoji;
+            renderProfileUI();
+        }
+
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 200;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > h) {
+                        if (w > maxSize) { h *= maxSize / w; w = maxSize; }
+                    } else {
+                        if (h > maxSize) { w *= maxSize / h; h = maxSize; }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+
+                    userProfile.avatarType = 'image';
+                    userProfile.avatarValue = canvas.toDataURL('image/jpeg', 0.85);
+                    renderProfileUI();
+                    showToast('프로필 사진이 업로드되었습니다!', '📷');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveProfile(event) {
+            event.preventDefault();
+            const nick = document.getElementById('profile-nickname').value.trim();
+            const motto = document.getElementById('profile-motto').value.trim();
+
+            userProfile.nickname = nick || '스마트 학생';
+            userProfile.motto = motto || '오늘도 후회 없는 가치 소비를 실천해 봐요!';
+
+            localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(userProfile));
+            renderProfileUI();
+            showToast('내 프로필 정보가 저장되었습니다!', '👤');
+        }
+
+        function renderProfileUI() {
+            document.getElementById('home-nickname-display').textContent = userProfile.nickname;
+            document.getElementById('home-motto-display').textContent = userProfile.motto;
+
+            const nickInput = document.getElementById('profile-nickname');
+            const mottoInput = document.getElementById('profile-motto');
+            if (document.activeElement !== nickInput) nickInput.value = userProfile.nickname;
+            if (document.activeElement !== mottoInput) mottoInput.value = userProfile.motto;
+
+            const avatarHtml = userProfile.avatarType === 'image'
+                ? `<img src="${userProfile.avatarValue}" alt="프로필 사진" class="w-full h-full object-cover">`
+                : userProfile.avatarValue;
+
+            document.getElementById('home-avatar-preview').innerHTML = avatarHtml;
+            document.getElementById('my-avatar-preview').innerHTML = avatarHtml;
+        }
+
+        function confirmReset() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function executeReset() {
+            expenses = [];
+            saveExpensesToStorage();
+            closeResetModal();
+            closeCalendarBubble();
+            renderAll();
+            showToast('모든 소비 내역이 초기화되었습니다.', '🗑️');
+        }
+
+        function downloadHtmlApp() {
+            try {
+                const cloneDoc = document.documentElement.cloneNode(true);
+                const cloneList = cloneDoc.querySelector('#expense-list');
+                if (cloneList) cloneList.innerHTML = '';
+                const cloneCalGrid = cloneDoc.querySelector('#calendar-grid');
+                if (cloneCalGrid) cloneCalGrid.innerHTML = '';
+                const cloneBubble = cloneDoc.querySelector('#imessage-bubble');
+                if (cloneBubble) cloneBubble.classList.add('hidden');
+                const cloneToast = cloneDoc.querySelector('#toast-box');
+                if (cloneToast) {
+                    cloneToast.classList.add('translate-y-20', 'opacity-0');
+                    cloneToast.classList.remove('translate-y-0', 'opacity-100');
+                }
+
+                const fullHtml = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
+                const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'index.html';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('GitHub 배포용 index.html 파일이 다운로드되었습니다!', '📥');
+            } catch (err) {
+                console.error(err);
+                showToast('파일 저장 중 오류가 발생했습니다.', '⚠️');
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg, icon = '✅') {
+            const box = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = msg;
+            document.getElementById('toast-icon').textContent = icon;
+
+            box.classList.remove('translate-y-20', 'opacity-0');
+            box.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.add('translate-y-20', 'opacity-0');
+                box.classList.remove('translate-y-0', 'opacity-100');
+            }, 2600);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
